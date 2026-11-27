@@ -14,11 +14,11 @@ public class RedirectAugmenterTest {
         assertTrue(out.contains("campaign=Summer+%26+sport"));
         assertTrue(out.endsWith("#section"));
     }
-    @Test public void isIdempotentAndKeepsExistingValues() {
+    @Test public void isIdempotentAndReplacesStaleValues() {
         RedirectAugmenter a = RedirectAugmenter.parse(config);
         String out = a.rewrite("https://tracker.example.com/track?key=x&af_uid=original", values);
-        assertTrue(out.contains("af_uid=original"));
-        assertFalse(out.contains("af_uid=install-id"));
+        assertFalse(out.contains("af_uid=original"));
+        assertTrue(out.contains("af_uid=install-id"));
         assertEquals(out, a.rewrite(out, values));
     }
     @Test public void neverTouchesOtherDestinations() {
@@ -38,6 +38,19 @@ public class RedirectAugmenterTest {
     }
     @Test public void encodedExistingKeysAreNotDuplicated() {
         String out = RedirectAugmenter.parse(config).rewrite("https://tracker.example.com/track?af%5Fuid=original", Map.of("af_id", "id"));
-        assertEquals("https://tracker.example.com/track?af%5Fuid=original", out);
+        assertEquals("https://tracker.example.com/track?af_uid=id", out);
+    }
+    @Test public void placeholdersDuplicatesAndStaleFieldsAreRemoved() {
+        RedirectAugmenter a = RedirectAugmenter.parse(config);
+        String out = a.rewrite("https://tracker.example.com/track?key=x&af_uid=%7Baf_uid%7D&af_uid=stale&campaign=%7Bcampaign%7D#ok", Map.of("af_id", "id"));
+        assertEquals("https://tracker.example.com/track?key=x&af_uid=id#ok", out);
+    }
+    @Test public void entryDefaultsAreScopedToExactHostAndPath() {
+        RedirectAugmenter a = RedirectAugmenter.forEntry("https://start.example/?key=x");
+        String out = a.rewrite("https://start.example/?key=x", Map.of("af_id", "id", "af_status", "Organic", "media_source", "organic"));
+        assertTrue(out.contains("af_uid=id")); assertTrue(out.contains("media_source=organic"));
+        String other = "https://offer.example/";
+        assertEquals(other, a.rewrite(other, values));
+        assertEquals(out, a.rewrite(out, Map.of("af_id", "id", "af_status", "Organic", "media_source", "organic")));
     }
 }

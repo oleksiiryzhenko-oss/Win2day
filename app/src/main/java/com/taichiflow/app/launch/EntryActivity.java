@@ -123,6 +123,7 @@ public class EntryActivity extends ComponentActivity {
         });
         androidx.core.view.ViewCompat.requestApplyInsets(webContainer);
         session = new WebViewSession(this);
+        AppsFlyerHandoff.setEntryUrl(session.initialEntryUrl());
         deviceHeaders = DeviceHeaders.collect(this);
         appWebView.stopLoading();
         appWebView.setVisibility(View.INVISIBLE);
@@ -204,6 +205,7 @@ public class EntryActivity extends ComponentActivity {
                     openFunctionalPage();
                     return;
                 }
+                AppsFlyerHandoff.setEntryUrl(entryUrl);
                 runEntryProbe(entryUrl, true);
             });
         } catch (RuntimeException exception) {

@@ -34,8 +34,8 @@ android {
         require(returnHost.matches(Regex("[A-Za-z0-9.-]+")))
         buildConfigField("String", "RETURN_HOST", "\"$returnHost\"")
         manifestPlaceholders["returnHost"] = returnHost
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         vectorDrawables { useSupportLibrary = true }
     }
 

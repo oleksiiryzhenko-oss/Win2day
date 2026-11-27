@@ -36,32 +36,45 @@ public final class RedirectAugmenter {
             return new RedirectAugmenter(host, path, query);
         } catch (Exception ignored) { return null; }
     }
+    public static RedirectAugmenter forEntry(String url) {
+        try {
+            URI uri = new URI(url);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                    || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443)) return null;
+            Map<String, String> fields = new LinkedHashMap<>();
+            fields.put("af_uid", "af_id"); fields.put("af_status", "af_status");
+            fields.put("media_source", "media_source"); fields.put("campaign", "campaign");
+            String path = uri.getRawPath();
+            return new RedirectAugmenter(uri.getHost(), path == null || path.isEmpty() ? "/" : path, fields);
+        } catch (Exception ignored) { return null; }
+    }
     public String rewrite(String url, Map<String, String> values) {
         try {
             URI uri = new URI(url);
             if (!"https".equalsIgnoreCase(uri.getScheme()) || !host.equalsIgnoreCase(uri.getHost())
-                    || !path.equals(uri.getRawPath()) || uri.getUserInfo() != null
+                    || !path.equals(uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath()) || uri.getUserInfo() != null
                     || (uri.getPort() != -1 && uri.getPort() != 443)) return url;
             String existing = uri.getRawQuery();
-            StringBuilder additions = new StringBuilder();
+            StringBuilder result = new StringBuilder();
+            if (existing != null) for (String item : existing.split("&")) {
+                String key = java.net.URLDecoder.decode(item.split("=", 2)[0], "UTF-8");
+                if (query.containsKey(key)) continue;
+                if (result.length() > 0) result.append('&');
+                result.append(item);
+            }
             for (Map.Entry<String, String> entry : query.entrySet()) {
-                boolean present = false;
-                if (existing != null) for (String item : existing.split("&")) {
-                    String key = item.split("=", 2)[0];
-                    if (java.net.URLDecoder.decode(key, "UTF-8").equals(entry.getKey())) present = true;
-                }
                 String value = values.get(entry.getValue());
-                if (present || value == null || value.isEmpty()) continue;
-                if (additions.length() > 0) additions.append('&');
-                additions.append(URLEncoder.encode(entry.getKey(), "UTF-8")).append('=')
+                if (!AttributionState.valid(value)) continue;
+                if (result.length() > 0) result.append('&');
+                result.append(URLEncoder.encode(entry.getKey(), "UTF-8")).append('=')
                         .append(URLEncoder.encode(value, "UTF-8"));
             }
-            if (additions.length() == 0) return url;
             int hash = url.indexOf('#');
             String prefix = hash < 0 ? url : url.substring(0, hash);
             String suffix = hash < 0 ? "" : url.substring(hash);
-            String separator = existing == null ? "?" : prefix.endsWith("?") || prefix.endsWith("&") ? "" : "&";
-            return prefix + separator + additions + suffix;
+            int question = prefix.indexOf('?');
+            if (question >= 0) prefix = prefix.substring(0, question);
+            return prefix + (result.length() == 0 ? "" : "?" + result) + suffix;
         } catch (Exception ignored) { return url; }
     }
 }
